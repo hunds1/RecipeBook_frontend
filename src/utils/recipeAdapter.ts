@@ -20,7 +20,7 @@ export interface CreateRecipeFormData {
 }
 
 export function adaptFormDataToRecipe(formData: CreateRecipeFormData, nextId: number, authorName?: string): Recipe {
-  // Generate ingredientsText by joining ingredients with comma
+  // Формируем ingredientsText: объединяем ингредиенты через запятую
   const ingredientsText = formData.ingredients
     .map((ing) => {
       if (ing.quantity !== null) {
@@ -30,12 +30,12 @@ export function adaptFormDataToRecipe(formData: CreateRecipeFormData, nextId: nu
     })
     .join(', ');
 
-  // Generate preparationText by joining steps with newlines
+  // Формируем preparationText: объединяем шаги через перевод строки
   const preparationText = formData.steps
     .map((step, index) => `${index + 1}. ${step.instruction}`)
     .join('\n');
 
-  // Convert ingredients to RecipeIngredient format
+  // Преобразуем ингредиенты в формат RecipeIngredient
   const ingredients: RecipeIngredient[] = formData.ingredients.map((ing, index) => ({
     id: index + 1,
     name: ing.name,
@@ -44,7 +44,7 @@ export function adaptFormDataToRecipe(formData: CreateRecipeFormData, nextId: nu
     quantityText: ing.quantity === null ? ing.name : null,
   }));
 
-  // Convert steps to CookingStep format
+  // Преобразуем шаги в формат CookingStep
   const steps: CookingStep[] = formData.steps.map((step, index) => ({
     id: index + 1,
     stepNumber: index + 1,
@@ -67,7 +67,7 @@ export function adaptFormDataToRecipe(formData: CreateRecipeFormData, nextId: nu
     author: authorName,
     ingredientsText,
     preparationText,
-    entities: [], // Empty array - no parser for user input yet
+    entities: [], // Парсер пользовательского ввода пока не реализован
     ingredients,
     steps,
   };

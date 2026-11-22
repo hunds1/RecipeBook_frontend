@@ -117,7 +117,7 @@ export default function RecipeDetailPage() {
 
   return (
     <div className="py-8">
-      {/* Back Button */}
+      {/* Кнопка возврата */}
       <Link
         to="/"
         className="inline-flex items-center gap-2 text-gray-600 hover:text-orange-600 mb-6 transition-colors font-medium"
@@ -138,9 +138,9 @@ export default function RecipeDetailPage() {
         Назад к списку
       </Link>
 
-      {/* Header */}
+      {/* Шапка рецепта */}
       <div className="bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-100 mb-8">
-        {/* Hero Image */}
+        {/* Главное изображение */}
         {recipe.image ? (
           <div className="aspect-video md:aspect-[21/9] overflow-hidden bg-gray-100">
             <img
@@ -195,7 +195,7 @@ export default function RecipeDetailPage() {
                 </div>
               </div>
             </div>
-            {/* Action buttons for user recipes */}
+            {/* Кнопки действий для пользовательских рецептов */}
             {recipe.status === 'user' && (
               <div className="flex gap-2">
                 <Link
@@ -246,12 +246,12 @@ export default function RecipeDetailPage() {
         </div>
       </div>
 
-      {/* Two-column layout */}
+      {/* Двухколоночная раскладка */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Ingredients Column */}
+        {/* Колонка ингредиентов */}
         <div className="lg:col-span-1">
           <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 sticky top-8">
-            {/* Portion Calculator */}
+            {/* Калькулятор порций */}
             <div className="flex items-center justify-center gap-4 mb-6 pb-6 border-b border-gray-100">
               <button
                 onClick={() => handleServingsChange(-1)}
@@ -273,7 +273,7 @@ export default function RecipeDetailPage() {
               </button>
             </div>
 
-            {/* Ingredients List */}
+            {/* Список ингредиентов */}
             <h2 className="text-xl font-bold text-gray-900 mb-4 flex items-center gap-2">
               <svg
                 className="w-6 h-6 text-orange-600"
@@ -360,7 +360,7 @@ export default function RecipeDetailPage() {
           </div>
         </div>
 
-        {/* Steps Column */}
+        {/* Колонка шагов */}
         <div className="lg:col-span-2">
           <h2 className="text-2xl font-bold text-gray-900 mb-6 flex items-center gap-2">
             <svg

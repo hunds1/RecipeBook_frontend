@@ -7,19 +7,19 @@ interface HighlightedTextProps {
 }
 
 /**
- * Component for rendering text with entity highlighting based on start/end positions
- * End position is exclusive (text.slice(start, end))
+ * Компонент подсветки сущностей в тексте по позициям start/end.
+ * Позиция end не включается в диапазон (text.slice(start, end)).
  */
 export default function HighlightedText({ text, entities, showNotes = true }: HighlightedTextProps) {
-  // Sort entities by start position
+  // Сортируем сущности по начальной позиции
   const sortedEntities = [...entities].sort((a, b) => a.start - b.start);
 
-  // Build segments
+  // Формируем сегменты текста
   const segments: Array<{ text: string; entity?: RecipeEntity; isHighlighted: boolean }> = [];
   let currentPosition = 0;
 
   for (const entity of sortedEntities) {
-    // Add text before entity
+    // Добавляем текст перед сущностью
     if (entity.start > currentPosition) {
       segments.push({
         text: text.slice(currentPosition, entity.start),
@@ -27,7 +27,7 @@ export default function HighlightedText({ text, entities, showNotes = true }: Hi
       });
     }
 
-    // Add highlighted entity text
+    // Добавляем подсвеченный фрагмент сущности
     if (entity.start < entity.end) {
       segments.push({
         text: text.slice(entity.start, entity.end),
@@ -39,7 +39,7 @@ export default function HighlightedText({ text, entities, showNotes = true }: Hi
     currentPosition = Math.max(currentPosition, entity.end);
   }
 
-  // Add remaining text after last entity
+  // Добавляем оставшийся текст после последней сущности
   if (currentPosition < text.length) {
     segments.push({
       text: text.slice(currentPosition),
@@ -47,7 +47,7 @@ export default function HighlightedText({ text, entities, showNotes = true }: Hi
     });
   }
 
-  // Get color class based on entity type
+  // Подбираем цвет по типу сущности
   const getEntityColorClass = (type: RecipeEntity['type']): string => {
     const colorMap: Record<RecipeEntity['type'], string> = {
       PRODUCT: 'bg-emerald-100 text-emerald-800 border-emerald-200',

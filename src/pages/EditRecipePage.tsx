@@ -119,7 +119,7 @@ export default function EditRecipePage() {
       <form onSubmit={handleSubmit} className="max-w-3xl mx-auto bg-white rounded-2xl p-8 shadow-sm border border-gray-100">
         <h2 className="text-2xl font-bold text-gray-900 mb-6">Редактировать рецепт</h2>
 
-        {/* Basic Fields */}
+        {/* Основные поля */}
         <div className="space-y-4 mb-8">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -217,7 +217,7 @@ export default function EditRecipePage() {
           </div>
         </div>
 
-        {/* Actions */}
+        {/* Действия */}
         <div className="flex gap-4 max-w-md">
           <button
             type="submit"

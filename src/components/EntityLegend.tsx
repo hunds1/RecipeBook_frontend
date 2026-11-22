@@ -26,9 +26,7 @@ interface EntityLegendProps {
   excludedTypes?: EntityType[];
 }
 
-/**
- * Legend component showing entity types with their colors and descriptions
- */
+/** Легенда с типами сущностей, их цветами и описаниями. */
 export default function EntityLegend({ excludedTypes = [] }: EntityLegendProps) {
   const typesToShow = Object.keys(ENTITY_TYPE_LABELS).filter(
     (type) => !excludedTypes.includes(type as EntityType)

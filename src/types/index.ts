@@ -1,4 +1,3 @@
-// Current types (used with mock data)
 export interface RecipeIngredient {
   id: number;
   name: string;
@@ -22,22 +21,18 @@ export interface Recipe {
   baseServings: number;
   cookingTime: string;
   category: string;
-  image?: string; // Optional image URL
-  source?: string; // Recipe source/book
-  status?: string; // Recipe status (draft, published, etc.)
-  notes?: string; // Additional notes
-  author?: string; // Recipe author name
-  rawText?: string; // Raw text for backend parsing
-  ingredientsText?: string; // Raw text for entity highlighting
-  preparationText?: string; // Raw text for entity highlighting
-  entities?: any[]; // Parsed entities for highlighting (empty for user-created recipes)
+  image?: string; // Необязательный URL изображения
+  source?: string; // Источник рецепта
+  status?: string; // Статус рецепта (draft, published и т. п.)
+  notes?: string; // Дополнительные заметки
+  author?: string; // Имя автора рецепта
+  rawText?: string; // Исходный текст для парсинга на бэкенде
+  ingredientsText?: string; // Исходный текст ингредиентов для подсветки
+  preparationText?: string; // Исходный текст приготовления для подсветки
+  entities?: any[]; // Разобранные сущности для подсветки (пусто у пользовательских рецептов)
   ingredients: RecipeIngredient[];
   steps: CookingStep[];
 }
-
-// Future types for backend integration (with entity highlighting)
-// These types will be used when the backend provides parsed recipe data
-// with entity positions for text highlighting
 
 export type EntityType = 
   | 'PRODUCT'
@@ -54,13 +49,13 @@ export type RecipePart = 'ingredients' | 'preparation';
 export interface RecipeEntity {
   id: string;
   recipe_id: number;
-  fragment: string; // The actual text fragment
-  start: number; // Start position (0-based, inclusive)
-  end: number; // End position (exclusive)
+  fragment: string; // Сам текстовый фрагмент
+  start: number; // Начальная позиция (с 0, включается)
+  end: number; // Конечная позиция (не включается)
   type: EntityType;
-  normalized: string; // Normalized/canonical form
-  note?: string; // Optional note (alternatives, optional, etc.)
-  part: RecipePart; // Which part of the recipe this entity belongs to
+  normalized: string; // Нормализованная форма
+  note?: string; // Необязательная заметка (альтернативы, опциональность и т. п.)
+  part: RecipePart; // Часть рецепта, к которой относится сущность
 }
 
 export interface ParsedRecipe {
@@ -70,19 +65,16 @@ export interface ParsedRecipe {
   baseServings: number;
   cookingTime: string;
   category: string;
-  source?: string; // Recipe source/book
-  status?: string; // Recipe status (draft, published, etc.)
-  notes?: string; // Additional notes
+  source?: string; 
+  status?: string; 
+  notes?: string; 
   
-  // Raw text fragments (for highlighting)
   ingredientsText: string;
   preparationText: string;
   
-  // Parsed entities with positions
   entities: RecipeEntity[];
 }
 
-// Helper type for text segments with highlighting
 export interface TextSegment {
   text: string;
   entity?: RecipeEntity;

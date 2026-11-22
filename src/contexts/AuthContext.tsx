@@ -19,7 +19,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
 
-  // Load user from localStorage on mount
+  // Загружаем пользователя из localStorage при монтировании
   useEffect(() => {
     const stored = localStorage.getItem(STORAGE_KEY);
     if (stored) {

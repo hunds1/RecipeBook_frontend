@@ -20,10 +20,9 @@ export interface ValidationWarning {
 }
 
 /**
- * Validates recipe entities data
- * @param entities - Array of recipe entities to validate
- * @param recipes - Map of recipe ID to recipe text for bounds checking
- * @param recipeTexts - Map of recipe ID to text content (ingredientsText, preparationText)
+ * Проверяет корректность сущностей рецепта.
+ * @param entities - массив сущностей для проверки
+ * @param recipeTexts - тексты рецептов по ID (ingredientsText, preparationText)
  */
 export function validateRecipeEntities(
   entities: RecipeEntity[],
@@ -35,7 +34,7 @@ export function validateRecipeEntities(
   const recipeIds = new Set(recipeTexts.keys());
 
   for (const entity of entities) {
-    // Check for duplicate IDs
+    // Проверяем дубликаты ID
     if (seenIds.has(entity.id)) {
       errors.push({
         entityId: entity.id,
@@ -45,7 +44,7 @@ export function validateRecipeEntities(
     }
     seenIds.add(entity.id);
 
-    // Check if recipe exists
+    // Проверяем, что рецепт существует
     if (!recipeIds.has(entity.recipe_id)) {
       errors.push({
         entityId: entity.id,
@@ -55,14 +54,14 @@ export function validateRecipeEntities(
       continue;
     }
 
-    // Get the appropriate text based on part
+    // Выбираем текст в зависимости от части рецепта
     const recipeText = recipeTexts.get(entity.recipe_id);
     if (!recipeText) continue;
 
     const text = entity.part === 'ingredients' ? recipeText.ingredientsText : recipeText.preparationText;
     const textLength = text.length;
 
-    // Check if start/end are valid numbers
+    // Проверяем, что start/end — числа
     if (typeof entity.start !== 'number' || typeof entity.end !== 'number') {
       errors.push({
         entityId: entity.id,
@@ -73,7 +72,7 @@ export function validateRecipeEntities(
       continue;
     }
 
-    // Check if start >= end (end is exclusive)
+    // Проверяем, что start < end (end не включается)
     if (entity.start >= entity.end) {
       errors.push({
         entityId: entity.id,
@@ -83,7 +82,7 @@ export function validateRecipeEntities(
       });
     }
 
-    // Check if positions are within text bounds
+    // Проверяем, что позиции не выходят за границы текста
     if (entity.start < 0 || entity.end > textLength) {
       errors.push({
         entityId: entity.id,
@@ -93,7 +92,7 @@ export function validateRecipeEntities(
       });
     }
 
-    // Check if fragment matches the text at positions
+    // Проверяем, что fragment совпадает с текстом по позициям
     if (entity.start >= 0 && entity.end <= textLength) {
       const actualFragment = text.slice(entity.start, entity.end);
       if (actualFragment !== entity.fragment) {
@@ -105,7 +104,7 @@ export function validateRecipeEntities(
       }
     }
 
-    // Warnings for edge cases
+    // Предупреждения для пограничных случаев
     if (entity.fragment.trim() === '') {
       warnings.push({
         entityId: entity.id,
@@ -130,9 +129,7 @@ export function validateRecipeEntities(
   };
 }
 
-/**
- * Generates a validation report
- */
+/** Формирует отчёт о результатах проверки. */
 export function generateValidationReport(result: ValidationResult): string {
   let report = '=== Data Validation Report ===\n\n';
 

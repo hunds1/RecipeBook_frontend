@@ -2,9 +2,7 @@ interface RecipeBadgeProps {
   status?: string;
 }
 
-/**
- * Badge component to show recipe source (database or user-created)
- */
+/** Бейдж источника рецепта: из базы или создан пользователем. */
 export default function RecipeBadge({ status }: RecipeBadgeProps) {
   if (!status) {
     return null;

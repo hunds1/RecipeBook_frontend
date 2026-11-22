@@ -104,7 +104,7 @@ export const recipeApi = {
       return response;
     }
 
-    // Fallback: бэкенд недоступен - берем из localStorage + mock
+    // Резервный вариант: бэкенд недоступен — берём localStorage и mock
     const stored = getStoredRecipes();
     let filtered = [...mockRecipes, ...stored];
 
@@ -131,7 +131,7 @@ export const recipeApi = {
       return response;
     }
 
-    // Fallback: ищем в localStorage + mock
+    // Резервный вариант: ищем в localStorage и mock
     const stored = getStoredRecipes();
     const recipe = [...mockRecipes, ...stored].find(r => r.id === id);
 
@@ -164,7 +164,7 @@ export const recipeApi = {
       return response;
     }
 
-    // Fallback: бэкенд недоступен - сохраняем в localStorage
+    // Резервный вариант: бэкенд недоступен — сохраняем в localStorage
     const nextId = Date.now() + Math.floor(Math.random() * 1000);
 
     const newRecipe: Recipe = {
@@ -205,7 +205,7 @@ export const recipeApi = {
       return response;
     }
 
-    // Fallback: обновляем в localStorage
+    // Резервный вариант: обновляем в localStorage
     updateRecipeInStorage(id, updates);
     const stored = getStoredRecipes();
     const recipe = stored.find(r => r.id === id);
@@ -234,7 +234,7 @@ export const recipeApi = {
       return response;
     }
 
-    // Fallback: удаляем из localStorage
+    // Резервный вариант: удаляем из localStorage
     deleteRecipeFromStorage(id);
 
     return {

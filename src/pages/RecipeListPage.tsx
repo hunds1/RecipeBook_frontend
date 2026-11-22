@@ -74,7 +74,7 @@ export default function RecipeListPage() {
     <div className="py-8">
       <Header />
 
-      {/* Search Input */}
+      {/* Поиск */}
       <div className="mb-6">
         <div className="relative">
           <input
@@ -100,7 +100,7 @@ export default function RecipeListPage() {
         </div>
       </div>
 
-      {/* Category Buttons */}
+      {/* Категории */}
       <div className="flex flex-wrap gap-2 mb-8">
         {categories.map((category) => (
           <button
@@ -117,7 +117,7 @@ export default function RecipeListPage() {
         ))}
       </div>
 
-      {/* Recipe Grid */}
+      {/* Сетка рецептов */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {filteredRecipes.map((recipe) => (
           <Link
@@ -125,7 +125,7 @@ export default function RecipeListPage() {
             to={`/recipe/${recipe.id}`}
             className="group bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 border border-gray-100 hover:border-orange-200 flex flex-col"
           >
-            {/* Image - Fixed aspect ratio */}
+            {/* Изображение с фиксированным соотношением сторон */}
             <div className="aspect-[4/3] overflow-hidden bg-gray-100 flex-shrink-0">
               {recipe.image ? (
                 <img
@@ -153,7 +153,7 @@ export default function RecipeListPage() {
             </div>
 
             <div className="p-6 flex-1 flex flex-col">
-              {/* Badges */}
+              {/* Бейджи */}
               <div className="mb-3 flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-orange-100 text-orange-700">
@@ -176,17 +176,17 @@ export default function RecipeListPage() {
                 </button>
               </div>
 
-              {/* Recipe Name */}
+              {/* Название рецепта */}
               <h2 className="text-xl font-bold text-gray-900 mb-3 group-hover:text-orange-600 transition-colors">
                 {recipe.name}
               </h2>
 
-              {/* Description */}
+              {/* Описание */}
               <p className="text-gray-600 text-sm mb-4 line-clamp-2 flex-1">
                 {recipe.description}
               </p>
 
-              {/* Meta Info */}
+              {/* Метаданные */}
               <div className="flex items-center justify-between pt-4 border-t border-gray-100">
                 <div className="flex items-center gap-2 text-sm text-gray-500">
                   <ClockIcon className="w-4 h-4" />
@@ -202,7 +202,7 @@ export default function RecipeListPage() {
         ))}
       </div>
 
-      {/* No Results Message */}
+      {/* Сообщение об отсутствии результатов */}
       {filteredRecipes.length === 0 && (
         <div className="text-center py-16">
           <SearchEmptyIcon className="w-16 h-16 mx-auto text-gray-300 mb-4" />

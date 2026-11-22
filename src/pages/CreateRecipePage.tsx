@@ -21,7 +21,7 @@ export default function CreateRecipePage() {
 
   return (
     <div className="py-8">
-      {/* Back Button */}
+      {/* Кнопка возврата */}
       <Link
         to="/"
         className="inline-flex items-center gap-2 text-gray-600 hover:text-orange-600 mb-6 transition-colors font-medium"
