@@ -8,6 +8,10 @@ export const mockRecipes: Recipe[] = [
     baseServings: 4,
     cookingTime: '2 часа',
     category: 'Супы',
+    image: '/foto/borsh.jpg',
+    source: 'Украинская кухня',
+    status: 'db',
+    notes: 'Можно подавать со сметаной и зеленью',
     ingredients: [
       { id: 1, name: 'Говядина на кости', quantity: 500, unit: 'г', quantityText: null },
       { id: 2, name: 'Свекла', quantity: 3, unit: 'шт', quantityText: null },
@@ -81,6 +85,10 @@ export const mockRecipes: Recipe[] = [
     baseServings: 6,
     cookingTime: '1 час',
     category: 'Десерты',
+    image: '/foto/borsh.jpg',
+    source: 'Русская кухня',
+    status: 'db',
+    notes: 'Лучше использовать кисло-сладкие яблоки',
     ingredients: [
       { id: 1, name: 'Яблоки', quantity: 4, unit: 'шт', quantityText: null },
       { id: 2, name: 'Яйца', quantity: 3, unit: 'шт', quantityText: null },
@@ -144,6 +152,10 @@ export const mockRecipes: Recipe[] = [
     baseServings: 2,
     cookingTime: '30 минут',
     category: 'Паста',
+    image: '/foto/borsh.jpg',
+    source: 'Итальянская кухня',
+    status: 'db',
+    notes: 'Используйте панчетту для аутентичного вкуса',
     ingredients: [
       { id: 1, name: 'Спагетти', quantity: 300, unit: 'г', quantityText: null },
       { id: 2, name: 'Бекон или панчетта', quantity: 150, unit: 'г', quantityText: null },

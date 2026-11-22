@@ -1,54 +1,120 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { mockRecipes } from '../data/mockRecipes';
+import type { Recipe } from '../types';
+import RecipeBadge from '../components/RecipeBadge';
+import Header from '../components/Header';
+import ClockIcon from '../components/icons/ClockIcon';
+import UsersIcon from '../components/icons/UsersIcon';
+import SearchEmptyIcon from '../components/icons/SearchEmptyIcon';
+import StarIcon from '../components/icons/StarIcon';
+
+const STORAGE_KEY = 'recipe_book_recipes';
 
 export default function RecipeListPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('Все');
+  const [recipes, setRecipes] = useState<Recipe[]>(mockRecipes);
+  const [favorites, setFavorites] = useState<Set<number>>(new Set());
 
-  const categories = ['Все', 'Супы', 'Десерты', 'Паста'];
+  const categories = ['Все', 'Избранное', 'Супы', 'Десерты', 'Паста', 'Салаты', 'Закуски', 'Напитки', 'Выпечка'];
+
+  // Загрузка рецептов из localStorage
+  useEffect(() => {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    if (stored) {
+      try {
+        const storedRecipes = JSON.parse(stored);
+        setRecipes([...mockRecipes, ...storedRecipes]);
+      } catch (e) {
+        console.error('Ошибка парсинга сохраненных рецептов:', e);
+      }
+    }
+  }, []);
+
+  // Загрузка избранного
+  useEffect(() => {
+    const stored = localStorage.getItem('favorites');
+    if (stored) {
+      try {
+        const favIds = JSON.parse(stored);
+        setFavorites(new Set(favIds));
+      } catch (e) {
+        console.error('Ошибка парсинга избранного:', e);
+      }
+    }
+  }, []);
+
+  // Переключение избранного
+  const toggleFavorite = (e: React.MouseEvent, recipeId: number) => {
+    e.preventDefault();
+    const newFavorites = new Set(favorites);
+    if (newFavorites.has(recipeId)) {
+      newFavorites.delete(recipeId);
+    } else {
+      newFavorites.add(recipeId);
+    }
+    setFavorites(newFavorites);
+    localStorage.setItem('favorites', JSON.stringify([...newFavorites]));
+  };
 
   const filteredRecipes = useMemo(() => {
-    return mockRecipes.filter((recipe) => {
+    return recipes.filter((recipe) => {
       const matchesSearch = recipe.name
         .toLowerCase()
         .includes(searchQuery.toLowerCase());
       const matchesCategory =
         selectedCategory === 'Все' || recipe.category === selectedCategory;
-      return matchesSearch && matchesCategory;
+      const matchesFavorite = selectedCategory !== 'Избранное' || favorites.has(recipe.id);
+      return matchesSearch && matchesCategory && matchesFavorite;
     });
-  }, [searchQuery, selectedCategory]);
+  }, [searchQuery, selectedCategory, recipes, favorites]);
 
   return (
     <div className="py-8">
-      <h1 className="text-4xl font-bold text-stone-900 mb-8">Книга рецептов</h1>
+      <Header />
 
       {/* Search Input */}
       <div className="mb-6">
-        <input
-          type="text"
-          placeholder="Поиск по названию..."
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          className="w-full px-4 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-amber-500"
-        />
+        <div className="relative">
+          <input
+            type="text"
+            placeholder="Поиск по названию..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full px-5 py-3 pl-12 bg-white border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent shadow-sm transition-all"
+          />
+          <svg
+            className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+            />
+          </svg>
+        </div>
       </div>
 
       {/* Category Buttons */}
-      <div className="flex flex-wrap gap-2 mb-6">
-            {categories.map((category) => (
-              <button
-                key={category}
-                onClick={() => setSelectedCategory(category)}
-                className={`px-4 py-2 rounded ${
-                  selectedCategory === category
-                    ? 'bg-amber-600 text-white'
-                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                }`}
-              >
-                {category}
-              </button>
-            ))}
+      <div className="flex flex-wrap gap-2 mb-8">
+        {categories.map((category) => (
+          <button
+            key={category}
+            onClick={() => setSelectedCategory(category)}
+            className={`px-5 py-2 rounded-full text-sm font-medium transition-all ${
+              selectedCategory === category
+                ? 'bg-orange-600 text-white shadow-md shadow-orange-200'
+                : 'bg-white text-gray-600 hover:bg-orange-50 border border-gray-200'
+            }`}
+          >
+            {category}
+          </button>
+        ))}
       </div>
 
       {/* Recipe Grid */}
@@ -57,31 +123,79 @@ export default function RecipeListPage() {
           <Link
             key={recipe.id}
             to={`/recipe/${recipe.id}`}
-            className="bg-white rounded-lg overflow-hidden shadow hover:shadow-md transition-shadow"
+            className="group bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 border border-gray-100 hover:border-orange-200 flex flex-col"
           >
-            {/* Placeholder Image */}
-            <img
-              src={`https://via.placeholder.com/400x300?text=${encodeURIComponent(
-                recipe.name
-              )}`}
-              alt={recipe.name}
-              className="w-full h-48 object-cover"
-            />
+            {/* Image - Fixed aspect ratio */}
+            <div className="aspect-[4/3] overflow-hidden bg-gray-100 flex-shrink-0">
+              {recipe.image ? (
+                <img
+                  src={recipe.image}
+                  alt={recipe.name}
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                />
+              ) : (
+                <div className="w-full h-full bg-gradient-to-br from-orange-100 to-amber-100 flex items-center justify-center">
+                  <svg
+                    className="w-16 h-16 text-orange-300"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={1.5}
+                      d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
+                    />
+                  </svg>
+                </div>
+              )}
+            </div>
 
-            <div className="p-4">
-              {/* Category Badge */}
-              <span className="inline-block text-xs font-semibold text-amber-700 bg-amber-100 px-2 py-1 rounded mb-2">
-                {recipe.category}
-              </span>
+            <div className="p-6 flex-1 flex flex-col">
+              {/* Badges */}
+              <div className="mb-3 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-orange-100 text-orange-700">
+                    {recipe.category}
+                  </span>
+                  <RecipeBadge status={recipe.status} />
+                </div>
+                <button
+                  onClick={(e) => toggleFavorite(e, recipe.id)}
+                  className="p-2 rounded-full hover:bg-orange-50 transition-colors"
+                >
+                  <StarIcon
+                    filled={favorites.has(recipe.id)}
+                    className={
+                      favorites.has(recipe.id)
+                        ? 'w-6 h-6 text-orange-500'
+                        : 'w-6 h-6 text-gray-300'
+                    }
+                  />
+                </button>
+              </div>
 
               {/* Recipe Name */}
-              <h2 className="text-lg font-bold text-gray-900 mb-2">
+              <h2 className="text-xl font-bold text-gray-900 mb-3 group-hover:text-orange-600 transition-colors">
                 {recipe.name}
               </h2>
 
-              {/* Cooking Time */}
-              <div className="text-sm text-gray-500">
-                ⏱ {recipe.cookingTime}
+              {/* Description */}
+              <p className="text-gray-600 text-sm mb-4 line-clamp-2 flex-1">
+                {recipe.description}
+              </p>
+
+              {/* Meta Info */}
+              <div className="flex items-center justify-between pt-4 border-t border-gray-100">
+                <div className="flex items-center gap-2 text-sm text-gray-500">
+                  <ClockIcon className="w-4 h-4" />
+                  <span>{recipe.cookingTime}</span>
+                </div>
+                <div className="flex items-center gap-2 text-sm text-gray-500">
+                  <UsersIcon className="w-4 h-4" />
+                  <span>{recipe.baseServings} порц.</span>
+                </div>
               </div>
             </div>
           </Link>
@@ -90,8 +204,18 @@ export default function RecipeListPage() {
 
       {/* No Results Message */}
       {filteredRecipes.length === 0 && (
-        <div className="text-center py-12">
-          <p className="text-stone-500 text-lg">Рецепты не найдены</p>
+        <div className="text-center py-16">
+          <SearchEmptyIcon className="w-16 h-16 mx-auto text-gray-300 mb-4" />
+          <p className="text-gray-500 text-lg">
+            {selectedCategory === 'Избранное' 
+              ? 'У вас пока нет избранных рецептов' 
+              : 'Рецепты не найдены'}
+          </p>
+          <p className="text-gray-400 text-sm mt-1">
+            {selectedCategory === 'Избранное'
+              ? 'Добавьте рецепты в избранное, нажав на звездочку'
+              : 'Попробуйте изменить параметры поиска'}
+          </p>
         </div>
       )}
     </div>
