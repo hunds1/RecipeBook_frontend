@@ -1,41 +1,101 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import type { Recipe } from '../types';
-import { mockRecipes } from '../data/mockRecipes';
-import RecipeBadge from '../components/RecipeBadge';
 import { recipeApi } from '../services/api';
+import { useAuth } from '../contexts/AuthContext';
+import RecipeBadge from '../components/RecipeBadge';
+import HighlightedText, { entityColorClass } from '../components/HighlightedText';
 import { calculatePortions } from '../utils/calculatePortions';
-
-const STORAGE_KEY = 'recipe_book_recipes';
 
 export default function RecipeDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  // Приводим ID к строке для надежного сравнения
+  const { user } = useAuth();
   const recipeId = id ? String(id) : undefined;
+
   const [servings, setServings] = useState(4);
-  const [checkedIngredients, setCheckedIngredients] = useState<Set<number>>(
-    new Set()
-  );
-  const [allRecipes, setAllRecipes] = useState<Recipe[]>(mockRecipes);
+  const [checkedIngredients, setCheckedIngredients] = useState<Set<number>>(new Set());
+  const [recipe, setRecipe] = useState<Recipe | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  // Загрузка рецептов из localStorage
+  // Загрузка рецепта с сервера
   useEffect(() => {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored) {
-      try {
-        const storedRecipes = JSON.parse(stored);
-        // Объединяем mock-рецепты с сохраненными
-        setAllRecipes([...mockRecipes, ...storedRecipes]);
-      } catch (e) {
-        console.error('Ошибка парсинга сохраненных рецептов:', e);
+    if (!recipeId) return;
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+    // При переходе на другой рецепт прокручиваем страницу наверх
+    window.scrollTo({ top: 0, behavior: 'auto' });
+    recipeApi.getRecipeById(Number(recipeId)).then((res) => {
+      if (cancelled) return;
+      if (res.success) {
+        setRecipe(res.data.recipe);
+        // Начальное количество порций — базовое для рецепта
+        setServings(res.data.recipe.baseServings || 4);
+      } else {
+        setError(res.message || 'Рецепт не найден');
       }
+      setLoading(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [recipeId]);
+
+  const ratio = recipe ? servings / (recipe.baseServings || 1) : 1;
+
+  // Пересчет ингредиентов по порциям
+  const calculatedIngredients = useMemo(() => {
+    if (!recipe) return [];
+    return recipe.ingredients.map((ingredient) => {
+      if (ingredient.quantity === null) {
+        return ingredient;
+      }
+      const newQuantity = ingredient.quantity * ratio;
+      const roundedQuantity =
+        newQuantity % 1 === 0 ? Math.round(newQuantity) : parseFloat(newQuantity.toFixed(2));
+      return { ...ingredient, quantity: roundedQuantity };
+    });
+  }, [recipe, ratio]);
+
+  const handleServingsChange = (delta: number) => {
+    const newServings = servings + delta;
+    if (newServings >= 1 && newServings <= 20) {
+      setServings(newServings);
     }
-  }, []);
+  };
 
-  const recipe: Recipe | undefined = allRecipes.find((r) => String(r.id) === recipeId);
+  const handleIngredientCheck = (ingredientId: number) => {
+    setCheckedIngredients((prev) => {
+      const newSet = new Set(prev);
+      if (newSet.has(ingredientId)) {
+        newSet.delete(ingredientId);
+      } else {
+        newSet.add(ingredientId);
+      }
+      return newSet;
+    });
+  };
 
-  if (!recipe) {
+  const handleDelete = async (id: number) => {
+    const response = await recipeApi.deleteRecipe(id);
+    if (response.success) {
+      navigate('/');
+    } else {
+      alert(`Ошибка: ${response.message || 'Не удалось удалить рецепт'}`);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-gray-500">Загрузка...</div>
+      </div>
+    );
+  }
+
+  if (error || !recipe) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
@@ -52,7 +112,7 @@ export default function RecipeDetailPage() {
               d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
             />
           </svg>
-          <p className="text-gray-500 text-lg">Рецепт не найден</p>
+          <p className="text-gray-500 text-lg">{error || 'Рецепт не найден'}</p>
           <Link
             to="/"
             className="inline-block mt-4 px-6 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 transition-colors"
@@ -64,70 +124,15 @@ export default function RecipeDetailPage() {
     );
   }
 
-  const ratio = servings / recipe.baseServings;
-
-  // Пересчет ингредиентов по порциям
-  const calculatedIngredients = useMemo(() => {
-    return recipe.ingredients.map((ingredient) => {
-      if (ingredient.quantity === null) {
-        return ingredient;
-      }
-
-      const newQuantity = ingredient.quantity * ratio;
-      const roundedQuantity =
-        newQuantity % 1 === 0 ? Math.round(newQuantity) : parseFloat(newQuantity.toFixed(2));
-
-      return {
-        ...ingredient,
-        quantity: roundedQuantity,
-      };
-    });
-  }, [recipe.ingredients, ratio]);
-
-  // Изменение количества порций
-  const handleServingsChange = (delta: number) => {
-    const newServings = servings + delta;
-    if (newServings >= 1 && newServings <= 20) {
-      setServings(newServings);
-    }
-  };
-
-  // Отметка ингредиента как выполненного
-  const handleIngredientCheck = (ingredientId: number) => {
-    setCheckedIngredients((prev) => {
-      const newSet = new Set(prev);
-      if (newSet.has(ingredientId)) {
-        newSet.delete(ingredientId);
-      } else {
-        newSet.add(ingredientId);
-      }
-      return newSet;
-    });
-  };
-
-  // Удаление рецепта
-  const handleDelete = async (id: number) => {
-    const response = await recipeApi.deleteRecipe(id);
-    if (response.success) {
-      navigate('/');
-    } else {
-      alert(`Ошибка: ${response.message || 'Не удалось удалить рецепт'}`);
-    }
-  };
+  const canEdit = recipe.status === 'user' && !!user && recipe.author === user.username;
 
   return (
     <div className="py-8">
-      {/* Кнопка возврата */}
       <Link
         to="/"
         className="inline-flex items-center gap-2 text-gray-600 hover:text-orange-600 mb-6 transition-colors font-medium"
       >
-        <svg
-          className="w-5 h-5"
-          fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
-        >
+        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -140,23 +145,13 @@ export default function RecipeDetailPage() {
 
       {/* Шапка рецепта */}
       <div className="bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-100 mb-8">
-        {/* Главное изображение */}
         {recipe.image ? (
           <div className="aspect-video md:aspect-[21/9] overflow-hidden bg-gray-100">
-            <img
-              src={recipe.image}
-              alt={recipe.name}
-              className="w-full h-full object-cover"
-            />
+            <img src={recipe.image} alt={recipe.name} className="w-full h-full object-cover" />
           </div>
         ) : (
           <div className="aspect-video md:aspect-[21/9] bg-gradient-to-br from-orange-100 to-amber-100 flex items-center justify-center">
-            <svg
-              className="w-24 h-24 text-orange-300"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
+            <svg className="w-24 h-24 text-orange-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -171,19 +166,16 @@ export default function RecipeDetailPage() {
           <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
             <div className="flex-1">
               <h1 className="text-3xl md:text-4xl font-bold text-gray-900 mb-3">{recipe.name}</h1>
-              <p className="text-gray-600 text-lg mb-4">{recipe.description}</p>
+              {recipe.description && (
+                <p className="text-gray-600 text-lg mb-4">{recipe.description}</p>
+              )}
               <div className="flex flex-wrap items-center gap-3">
                 <span className="inline-flex items-center px-4 py-1.5 text-sm font-semibold bg-orange-100 text-orange-700 rounded-full">
                   {recipe.category}
                 </span>
                 <RecipeBadge status={recipe.status} />
                 <div className="flex items-center gap-2 text-gray-500">
-                  <svg
-                    className="w-5 h-5"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path
                       strokeLinecap="round"
                       strokeLinejoin="round"
@@ -191,23 +183,18 @@ export default function RecipeDetailPage() {
                       d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
                     />
                   </svg>
-                  <span className="font-medium">{recipe.cookingTime}</span>
+                  <span className="font-medium">{recipe.cookingTime || '—'}</span>
                 </div>
               </div>
             </div>
-            {/* Кнопки действий для пользовательских рецептов */}
-            {recipe.status === 'user' && (
+
+            {canEdit && (
               <div className="flex gap-2">
                 <Link
                   to={`/edit/${recipe.id}`}
                   className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium"
                 >
-                  <svg
-                    className="w-4 h-4"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path
                       strokeLinecap="round"
                       strokeLinejoin="round"
@@ -225,12 +212,7 @@ export default function RecipeDetailPage() {
                   }}
                   className="inline-flex items-center gap-2 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium"
                 >
-                  <svg
-                    className="w-4 h-4"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path
                       strokeLinecap="round"
                       strokeLinejoin="round"
@@ -251,7 +233,6 @@ export default function RecipeDetailPage() {
         {/* Колонка ингредиентов */}
         <div className="lg:col-span-1">
           <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 sticky top-8">
-            {/* Калькулятор порций */}
             <div className="flex items-center justify-center gap-4 mb-6 pb-6 border-b border-gray-100">
               <button
                 onClick={() => handleServingsChange(-1)}
@@ -273,14 +254,8 @@ export default function RecipeDetailPage() {
               </button>
             </div>
 
-            {/* Список ингредиентов */}
             <h2 className="text-xl font-bold text-gray-900 mb-4 flex items-center gap-2">
-              <svg
-                className="w-6 h-6 text-orange-600"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
+              <svg className="w-6 h-6 text-orange-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path
                   strokeLinecap="round"
                   strokeLinejoin="round"
@@ -290,14 +265,11 @@ export default function RecipeDetailPage() {
               </svg>
               Ингредиенты
             </h2>
-            {/* Для обычных рецептов с массивом ingredients */}
+
             {recipe.ingredients && recipe.ingredients.length > 0 ? (
               <ul className="space-y-3">
                 {calculatedIngredients.map((ingredient) => (
-                  <li
-                    key={ingredient.id}
-                    className="flex items-start gap-3 py-2"
-                  >
+                  <li key={ingredient.id} className="flex items-start gap-3 py-2">
                     <input
                       type="checkbox"
                       checked={checkedIngredients.has(ingredient.id)}
@@ -329,32 +301,22 @@ export default function RecipeDetailPage() {
                 ))}
               </ul>
             ) : (
-              /* Для пользовательских рецептов с сырым текстом */
               <ul className="space-y-2">
-                {recipe.ingredientsText && recipe.ingredientsText.split('\n')
-                  .map((line, index) => {
-                    const trimmedLine = line.trim();
-                    if (!trimmedLine) return null;
-                    
-                    // Подсветка числа в строке
-                    const match = trimmedLine.match(/^(\d+[.,]?\d*)\s*(.*)$/);
-                    
-                    return (
-                      <li key={index} className="text-sm text-gray-700">
-                        {match ? (
-                          <>
-                            <span className="font-semibold text-orange-600">
-                              {calculatePortions(trimmedLine, servings, recipe.baseServings)}
-                            </span>
-                          </>
-                        ) : (
-                          <span>{trimmedLine}</span>
-                        )}
-                      </li>
-                    );
-                  })
-                  .filter(Boolean)
-                }
+                {recipe.ingredientsText &&
+                  recipe.ingredientsText
+                    .split('\n')
+                    .map((line, index) => {
+                      const trimmedLine = line.trim();
+                      if (!trimmedLine) return null;
+                      return (
+                        <li key={index} className="text-sm text-gray-700">
+                          <span className="font-semibold text-orange-600">
+                            {calculatePortions(trimmedLine, servings, recipe.baseServings || 1)}
+                          </span>
+                        </li>
+                      );
+                    })
+                    .filter(Boolean)}
               </ul>
             )}
           </div>
@@ -363,12 +325,7 @@ export default function RecipeDetailPage() {
         {/* Колонка шагов */}
         <div className="lg:col-span-2">
           <h2 className="text-2xl font-bold text-gray-900 mb-6 flex items-center gap-2">
-            <svg
-              className="w-7 h-7 text-orange-600"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
+            <svg className="w-7 h-7 text-orange-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -389,19 +346,12 @@ export default function RecipeDetailPage() {
                     {step.stepNumber}
                   </div>
                   <div className="flex-1">
-                    <p className="text-gray-700 leading-relaxed text-base">
-                      {step.instruction}
-                    </p>
+                    <p className="text-gray-700 leading-relaxed text-base">{step.instruction}</p>
                     {(step.duration || step.temperature) && (
                       <div className="flex flex-wrap gap-4 mt-4 text-sm">
                         {step.duration && (
                           <div className="flex items-center gap-2 text-gray-500 bg-gray-50 px-3 py-1.5 rounded-lg">
-                            <svg
-                              className="w-4 h-4"
-                              fill="none"
-                              stroke="currentColor"
-                              viewBox="0 0 24 24"
-                            >
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path
                                 strokeLinecap="round"
                                 strokeLinejoin="round"
@@ -414,12 +364,7 @@ export default function RecipeDetailPage() {
                         )}
                         {step.temperature && (
                           <div className="flex items-center gap-2 text-gray-500 bg-gray-50 px-3 py-1.5 rounded-lg">
-                            <svg
-                              className="w-4 h-4"
-                              fill="none"
-                              stroke="currentColor"
-                              viewBox="0 0 24 24"
-                            >
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path
                                 strokeLinecap="round"
                                 strokeLinejoin="round"
@@ -445,6 +390,108 @@ export default function RecipeDetailPage() {
           </div>
         </div>
       </div>
+
+      {/* Анализ текста (ТЗ): сущности, правила Если→То, противоречия */}
+      <AnalysisBlock recipe={recipe} />
+    </div>
+  );
+}
+
+function AnalysisBlock({ recipe }: { recipe: Recipe }) {
+  const entities = recipe.entities || [];
+  const rules = recipe.analysisRules || [];
+  const conflicts = recipe.analysisConflicts || [];
+  const hasAnything = entities.length > 0 || rules.length > 0 || conflicts.length > 0;
+  if (!hasAnything) return null;
+
+  const ingEntities = entities.filter((e) => e.part === 'ingredients');
+  const prepEntities = entities.filter((e) => e.part === 'preparation');
+
+  const counts = new Map<string, number>();
+  for (const e of entities) counts.set(e.type, (counts.get(e.type) || 0) + 1);
+
+  return (
+    <div className="mt-12 space-y-6">
+      <h2 className="text-2xl font-bold text-gray-900">Анализ текста</h2>
+
+      {conflicts.length > 0 && (
+        <div className="bg-amber-50 border border-amber-200 rounded-2xl p-6">
+          <h3 className="text-lg font-semibold text-amber-900 mb-3">
+            Противоречия (шаг 4)
+          </h3>
+          <ul className="space-y-2">
+            {conflicts.map((c, idx) => (
+              <li key={idx} className="text-sm text-amber-900 flex gap-2">
+                <span className="font-mono text-xs text-amber-600 mt-0.5">{c.type}</span>
+                <span>{c.message}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {rules.length > 0 && (
+        <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
+          <h3 className="text-lg font-semibold text-gray-900 mb-3">
+            Правила «Если → То» (шаг 3)
+          </h3>
+          <ul className="space-y-2">
+            {rules.map((r, idx) => (
+              <li key={idx} className="text-sm text-gray-700 flex flex-wrap items-baseline gap-2">
+                <span className="px-2 py-0.5 rounded bg-sky-100 text-sky-800 text-xs font-medium">
+                  ЕСЛИ
+                </span>
+                <span>{r.if}</span>
+                <span className="text-gray-400">→</span>
+                <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-xs font-medium">
+                  ТО
+                </span>
+                <span className="font-medium">{r.then || '—'}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {entities.length > 0 && (
+        <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
+          <h3 className="text-lg font-semibold text-gray-900 mb-1">
+            Сущности (шаг 2)
+          </h3>
+          <p className="text-sm text-gray-500 mb-4">
+            Всего: {entities.length}. Наведите на выделенный фрагмент — тип и нормализованное значение.
+          </p>
+
+          <div className="flex flex-wrap gap-2 mb-4">
+            {[...counts.entries()].map(([type, n]) => (
+              <span
+                key={type}
+                className={`px-2 py-0.5 rounded-full text-xs font-medium border ${entityColorClass(type)}`}
+              >
+                {type}: {n}
+              </span>
+            ))}
+          </div>
+
+          {ingEntities.length > 0 && recipe.ingredientsText && (
+            <div className="mb-6">
+              <h4 className="text-sm font-semibold text-gray-700 mb-2">Ингредиенты</h4>
+              <div className="text-sm text-gray-700 leading-7 font-mono whitespace-pre-wrap bg-gray-50 rounded-xl p-4">
+                <HighlightedText text={recipe.ingredientsText} entities={ingEntities} showNotes={false} />
+              </div>
+            </div>
+          )}
+
+          {prepEntities.length > 0 && recipe.preparationText && (
+            <div>
+              <h4 className="text-sm font-semibold text-gray-700 mb-2">Приготовление</h4>
+              <div className="text-sm text-gray-700 leading-7 whitespace-pre-wrap bg-gray-50 rounded-xl p-4">
+                <HighlightedText text={recipe.preparationText} entities={prepEntities} showNotes={false} />
+              </div>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

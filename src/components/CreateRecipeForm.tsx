@@ -1,9 +1,21 @@
 import { useState } from 'react';
+import ImageUpload from './ImageUpload';
+import { parseApi } from '../services/api';
 
-const CATEGORIES = ['Супы', 'Десерты', 'Паста', 'Салаты', 'Закуски', 'Напитки', 'Выпечка'];
+const CATEGORIES = ['Супы', 'Десерты', 'Вторые блюда', 'Гарниры', 'Каши', 'Паста', 'Салаты', 'Закуски', 'Напитки', 'Выпечка'];
 
 interface CreateRecipeFormProps {
-  onSave: (data: { title: string; category: string; rawText: string }) => Promise<void>;
+  onSave: (data: {
+    title: string;
+    category: string;
+    rawText: string;
+    cookingTime?: string;
+    baseServings?: number;
+    image?: string;
+    description?: string;
+    ingredients?: Array<{ name: string; quantity: number | null; unit: string }>;
+    steps?: Array<{ instruction: string; duration: string | null; temperature: string | null }>;
+  }) => Promise<void>;
   onCancel: () => void;
 }
 
@@ -31,6 +43,39 @@ export default function CreateRecipeForm({ onSave, onCancel }: CreateRecipeFormP
   ]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isParsing, setIsParsing] = useState(false);
+  const [parseMessage, setParseMessage] = useState<string | null>(null);
+
+  // «Разобрать текст»: сырой текст → блоки ингредиентов и шагов (можно поправить)
+  const handleParse = async () => {
+    if (!rawText.trim()) {
+      setParseMessage('Вставьте текст в поле «Сырой текст рецепта»');
+      return;
+    }
+    setIsParsing(true);
+    setParseMessage(null);
+    const res = await parseApi.parseText(rawText);
+    setIsParsing(false);
+    if (!res.success) {
+      setParseMessage(res.message || 'Не удалось разобрать текст');
+      return;
+    }
+    const parsedIngredients = res.data.ingredients.map((i) => ({
+      name: i.name,
+      quantity: i.quantity,
+      unit: i.unit || '',
+    }));
+    const parsedSteps = res.data.steps.map((s) => ({
+      instruction: s.instruction,
+      duration: s.duration,
+      temperature: s.temperature,
+    }));
+    if (parsedIngredients.length > 0) setIngredients(parsedIngredients);
+    if (parsedSteps.length > 0) setSteps(parsedSteps);
+    setParseMessage(
+      `Разобрано: ингредиентов ${parsedIngredients.length}, шагов ${parsedSteps.length}. Проверьте и поправьте при необходимости.`
+    );
+  };
 
   // Добавление ингредиента
   const addIngredient = () => {
@@ -99,10 +144,34 @@ export default function CreateRecipeForm({ onSave, onCancel }: CreateRecipeFormP
 
     setIsSubmitting(true);
     try {
+      // Ингредиенты и шаги из динамических полей формы
+      const filledIngredients = ingredients
+        .filter((i) => i.name.trim())
+        .map((i) => ({
+          name: i.name.trim(),
+          quantity: i.quantity,
+          unit: (i.unit || '').trim(),
+        }));
+      const filledSteps = steps
+        .filter((s) => s.instruction.trim())
+        .map((s) => ({
+          instruction: s.instruction.trim(),
+          duration: s.duration,
+          temperature: s.temperature,
+        }));
+
+      // Совмещаем сырой текст и структурированные поля: если пользователь
+      // заполнил блоки ингредиентов/шагов, сервер возьмёт их напрямую.
       await onSave({
         title: name.trim(),
         category,
+        cookingTime: cookingTime.trim(),
+        baseServings,
+        image: image.trim(),
+        description: description.trim(),
         rawText: rawText.trim(),
+        ingredients: filledIngredients,
+        steps: filledSteps,
       });
     } finally {
       setIsSubmitting(false);
@@ -183,15 +252,9 @@ export default function CreateRecipeForm({ onSave, onCancel }: CreateRecipeFormP
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              URL изображения
+              Изображение
             </label>
-            <input
-              type="text"
-              value={image}
-              onChange={(e) => setImage(e.target.value)}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
-              placeholder="https://example.com/image.jpg"
-            />
+            <ImageUpload value={image} onChange={setImage} />
           </div>
         </div>
 
@@ -222,6 +285,25 @@ export default function CreateRecipeForm({ onSave, onCancel }: CreateRecipeFormP
             placeholder="Вставьте сюда полный текст рецепта (ингредиенты и шаги приготовления)..."
           />
           {errors.rawText && <p className="text-red-500 text-sm mt-1">{errors.rawText}</p>}
+
+          <div className="mt-3 flex items-center gap-3">
+            <button
+              type="button"
+              onClick={handleParse}
+              disabled={isParsing || !rawText.trim()}
+              className="px-4 py-2 bg-orange-100 text-orange-700 rounded-lg hover:bg-orange-200 transition-colors text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {isParsing ? 'Разбираю...' : 'Разобрать текст'}
+            </button>
+            <span className="text-xs text-gray-500">
+              Заполнит ингредиенты и шаги ниже — их можно поправить
+            </span>
+          </div>
+          {parseMessage && (
+            <p className="text-sm text-orange-700 bg-orange-50 rounded-lg px-3 py-2 mt-2">
+              {parseMessage}
+            </p>
+          )}
         </div>
       </div>
 

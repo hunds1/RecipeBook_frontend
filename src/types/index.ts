@@ -14,6 +14,22 @@ export interface CookingStep {
   temperature: string | null;
 }
 
+export interface RecipeAnalysisRule {
+  id?: number;
+  if: string;
+  then: string;
+  sentence: string;
+  marker: string;
+  confidence: number;
+}
+
+export interface RecipeAnalysisConflict {
+  id?: number;
+  type: string;
+  message: string;
+  severity: string;
+}
+
 export interface Recipe {
   id: number;
   name: string;
@@ -29,7 +45,9 @@ export interface Recipe {
   rawText?: string; // Исходный текст для парсинга на бэкенде
   ingredientsText?: string; // Исходный текст ингредиентов для подсветки
   preparationText?: string; // Исходный текст приготовления для подсветки
-  entities?: any[]; // Разобранные сущности для подсветки (пусто у пользовательских рецептов)
+  entities?: RecipeEntity[]; // Сущности разметки (подсветка на детальной странице)
+  analysisRules?: RecipeAnalysisRule[]; // Шаг 3 анализа (ТЗ): правила «Если → То»
+  analysisConflicts?: RecipeAnalysisConflict[]; // Шаг 4 анализа (ТЗ): противоречия
   ingredients: RecipeIngredient[];
   steps: CookingStep[];
 }

@@ -1,9 +1,12 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { recipeApi } from '../services/api';
+import ImageUpload from '../components/ImageUpload';
 import type { Recipe } from '../types';
 
-const CATEGORIES = ['Супы', 'Десерты', 'Паста', 'Салаты', 'Закуски', 'Напитки', 'Выпечка'];
+const CATEGORIES = [
+  'Супы', 'Десерты', 'Вторые блюда', 'Гарниры', 'Каши', 'Паста', 'Салаты', 'Закуски', 'Напитки', 'Выпечка',
+];
 
 export default function EditRecipePage() {
   const { id } = useParams<{ id: string }>();
@@ -40,7 +43,10 @@ export default function EditRecipePage() {
         setBaseServings(r.baseServings);
         setImage(r.image || '');
         setDescription(r.description || '');
-        setRawText(r.ingredientsText || r.preparationText || '');
+        setRawText(
+          r.rawText ||
+            [r.ingredientsText, r.preparationText].filter(Boolean).join('\n\n')
+        );
       } else {
         alert('Рецепт не найден');
         navigate('/');
@@ -179,15 +185,9 @@ export default function EditRecipePage() {
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              URL изображения
+              Изображение
             </label>
-            <input
-              type="text"
-              value={image}
-              onChange={(e) => setImage(e.target.value)}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
-              placeholder="https://example.com/image.jpg"
-            />
+            <ImageUpload value={image} onChange={setImage} />
           </div>
 
           <div>
