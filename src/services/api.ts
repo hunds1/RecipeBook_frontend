@@ -1,14 +1,16 @@
 import type { Recipe } from '../types';
-import { mockRecipes } from '../data/mockRecipes';
 
-const STORAGE_KEY = 'recipe_book_recipes';
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
+// В dev запросы идут на тот же origin (/api), Vite проксирует их на бэкенд.
+// Переопределить можно переменной VITE_API_URL (например, при отдельном деплое).
+const API_BASE_URL = import.meta.env.VITE_API_URL || '/api';
 
-// Типы ответов API
+const TOKEN_KEY = 'recipebook_token';
+
 export interface ApiResponse<T> {
   data: T;
   success: boolean;
   message?: string;
+  status?: number;
 }
 
 export interface RecipeListResponse {
@@ -20,226 +22,199 @@ export interface RecipeDetailResponse {
   recipe: Recipe;
 }
 
-// Загрузка пользовательских рецептов из localStorage
-function getStoredRecipes(): Recipe[] {
-  const stored = localStorage.getItem(STORAGE_KEY);
-  if (stored) {
-    try {
-      return JSON.parse(stored);
-    } catch {
-      return [];
-    }
-  }
-  return [];
+export interface AuthUser {
+  id: number;
+  username: string;
+  name: string;
 }
 
-// Сохранение рецепта в localStorage
-function saveRecipeToStorage(recipe: Recipe): void {
-  const stored = getStoredRecipes();
-  stored.push(recipe);
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
+export interface AuthResponse {
+  token: string;
+  user: AuthUser;
 }
 
-// Удаление рецепта из localStorage
-function deleteRecipeFromStorage(id: number): void {
-  const stored = getStoredRecipes();
-  const filtered = stored.filter(r => r.id !== id);
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(filtered));
+export function getToken(): string | null {
+  return localStorage.getItem(TOKEN_KEY);
 }
 
-// Обновление рецепта в localStorage
-function updateRecipeInStorage(id: number, updates: Partial<Recipe>): void {
-  const stored = getStoredRecipes();
-  const index = stored.findIndex(r => r.id === id);
-  if (index !== -1) {
-    stored[index] = { ...stored[index], ...updates };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
+export function setToken(token: string | null): void {
+  if (token) {
+    localStorage.setItem(TOKEN_KEY, token);
+  } else {
+    localStorage.removeItem(TOKEN_KEY);
   }
 }
 
-// Выполнение fetch запроса с обработкой ошибок
-async function fetchAPI<T>(
+// Общий fetch: подставляет токен, парсит JSON, возвращает {message} при ошибках.
+async function request<T>(
   endpoint: string,
   options: RequestInit = {}
 ): Promise<ApiResponse<T>> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...((options.headers as Record<string, string>) || {}),
+  };
+  const token = getToken();
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
   try {
     const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-      headers: {
-        'Content-Type': 'application/json',
-        ...options.headers,
-      },
       ...options,
+      headers,
     });
 
-    if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`);
+    let body: any = null;
+    try {
+      body = await response.json();
+    } catch {
+      body = null;
     }
 
-    const data = await response.json();
-    return {
-      success: true,
-      data,
-    };
+    if (!response.ok) {
+      return {
+        success: false,
+        data: {} as T,
+        message: body?.message || body?.detail || `HTTP ${response.status}`,
+        status: response.status,
+      };
+    }
+
+    return { success: true, data: body as T };
   } catch (error) {
-    console.error('API Error:', error);
     return {
       success: false,
-      message: error instanceof Error ? error.message : 'Unknown error',
       data: {} as T,
+      message: error instanceof Error ? error.message : 'Сервер недоступен',
     };
   }
 }
 
+export const authApi = {
+  async login(username: string, password: string): Promise<ApiResponse<AuthResponse>> {
+    return request<AuthResponse>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ username, password }),
+    });
+  },
+
+  async register(username: string, password: string): Promise<ApiResponse<AuthResponse>> {
+    return request<AuthResponse>('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({ username, password }),
+    });
+  },
+
+  async me(): Promise<ApiResponse<{ user: AuthUser }>> {
+    return request<{ user: AuthUser }>('/auth/me');
+  },
+
+  async logout(): Promise<ApiResponse<{ success: boolean }>> {
+    return request<{ success: boolean }>('/auth/logout', { method: 'POST' });
+  },
+};
+
+export const uploadApi = {
+  async uploadImage(file: File): Promise<ApiResponse<{ url: string; filename: string }>> {
+    const form = new FormData();
+    form.append('file', file);
+    const headers: Record<string, string> = {};
+    const token = getToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
+    try {
+      const response = await fetch(`${API_BASE_URL}/uploads/image`, {
+        method: 'POST',
+        headers,
+        body: form,
+      });
+      const body = await response.json().catch(() => null);
+      if (!response.ok) {
+        return {
+          success: false,
+          data: {} as { url: string; filename: string },
+          message: body?.message || body?.detail || `HTTP ${response.status}`,
+          status: response.status,
+        };
+      }
+      return { success: true, data: body };
+    } catch (error) {
+      return {
+        success: false,
+        data: {} as { url: string; filename: string },
+        message: error instanceof Error ? error.message : 'Сервер недоступен',
+      };
+    }
+  },
+};
+
+export interface ParsedTextResult {
+  ingredients: Array<{ name: string; quantity: number | null; unit: string }>;
+  steps: Array<{ instruction: string; duration: string | null; temperature: string | null }>;
+  ingredientsText: string;
+  preparationText: string;
+}
+
+export const parseApi = {
+  /** «Разобрать текст»: сырой текст → ингредиенты и шаги для формы. */
+  async parseText(rawText: string): Promise<ApiResponse<ParsedTextResult>> {
+    return request<ParsedTextResult>('/parse', {
+      method: 'POST',
+      body: JSON.stringify({ rawText }),
+    });
+  },
+};
+
 export const recipeApi = {
-  // Получить список рецептов с фильтрами
   async getRecipes(filters?: {
     search?: string;
     category?: string;
   }): Promise<ApiResponse<RecipeListResponse>> {
-    const response = await fetchAPI<RecipeListResponse>(
-      `/recipes?${new URLSearchParams(filters as any).toString()}`
-    );
-
-    if (response.success) {
-      return response;
-    }
-
-    // Резервный вариант: бэкенд недоступен — берём localStorage и mock
-    const stored = getStoredRecipes();
-    let filtered = [...mockRecipes, ...stored];
-
-    if (filters?.search) {
-      filtered = filtered.filter(r => 
-        r.name.toLowerCase().includes(filters.search!.toLowerCase())
-      );
-    }
+    const params = new URLSearchParams();
+    if (filters?.search) params.set('search', filters.search);
     if (filters?.category && filters.category !== 'Все') {
-      filtered = filtered.filter(r => r.category === filters.category);
+      params.set('category', filters.category);
     }
-
-    return {
-      success: true,
-      data: { recipes: filtered, total: filtered.length },
-    };
+    const qs = params.toString();
+    return request<RecipeListResponse>(`/recipes${qs ? `?${qs}` : ''}`);
   },
 
-  // Получить рецепт по ID
+  async getCategories(): Promise<ApiResponse<{ categories: string[] }>> {
+    return request<{ categories: string[] }>('/recipes/categories');
+  },
+
   async getRecipeById(id: number): Promise<ApiResponse<RecipeDetailResponse>> {
-    const response = await fetchAPI<RecipeDetailResponse>(`/recipes/${id}`);
-
-    if (response.success) {
-      return response;
-    }
-
-    // Резервный вариант: ищем в localStorage и mock
-    const stored = getStoredRecipes();
-    const recipe = [...mockRecipes, ...stored].find(r => r.id === id);
-
-    if (!recipe) {
-      return {
-        success: false,
-        message: 'Рецепт не найден',
-        data: { recipe: {} as Recipe },
-      };
-    }
-
-    return {
-      success: true,
-      data: { recipe },
-    };
+    return request<RecipeDetailResponse>(`/recipes/${id}`);
   },
 
-  // Создать новый рецепт
   async createRecipe(data: {
     title: string;
     category: string;
     rawText: string;
+    cookingTime?: string;
+    baseServings?: number;
+    image?: string;
+    description?: string;
+    ingredients?: Array<{ name: string; quantity: number | null; unit: string }>;
+    steps?: Array<{ instruction: string; duration: string | null; temperature: string | null }>;
   }): Promise<ApiResponse<RecipeDetailResponse>> {
-    const response = await fetchAPI<RecipeDetailResponse>('/recipes', {
+    return request<RecipeDetailResponse>('/recipes', {
       method: 'POST',
       body: JSON.stringify(data),
     });
-
-    if (response.success) {
-      return response;
-    }
-
-    // Резервный вариант: бэкенд недоступен — сохраняем в localStorage
-    const nextId = Date.now() + Math.floor(Math.random() * 1000);
-
-    const newRecipe: Recipe = {
-      id: nextId,
-      name: data.title,
-      category: data.category,
-      cookingTime: 'Не указано',
-      baseServings: 4,
-      description: '',
-      status: 'user',
-      rawText: data.rawText,
-      ingredientsText: data.rawText,
-      preparationText: data.rawText,
-      entities: [],
-      ingredients: [],
-      steps: [],
-    };
-
-    saveRecipeToStorage(newRecipe);
-
-    return {
-      success: true,
-      data: { recipe: newRecipe },
-    };
   },
 
-  // Обновить рецепт
   async updateRecipe(
     id: number,
     updates: Partial<Recipe>
   ): Promise<ApiResponse<RecipeDetailResponse>> {
-    const response = await fetchAPI<RecipeDetailResponse>(`/recipes/${id}`, {
+    return request<RecipeDetailResponse>(`/recipes/${id}`, {
       method: 'PUT',
       body: JSON.stringify(updates),
     });
-
-    if (response.success) {
-      return response;
-    }
-
-    // Резервный вариант: обновляем в localStorage
-    updateRecipeInStorage(id, updates);
-    const stored = getStoredRecipes();
-    const recipe = stored.find(r => r.id === id);
-
-    if (!recipe) {
-      return {
-        success: false,
-        message: 'Рецепт не найден',
-        data: { recipe: {} as Recipe },
-      };
-    }
-
-    return {
-      success: true,
-      data: { recipe },
-    };
   },
 
-  // Удалить рецепт
   async deleteRecipe(id: number): Promise<ApiResponse<{ deleted: boolean }>> {
-    const response = await fetchAPI<{ deleted: boolean }>(`/recipes/${id}`, {
-      method: 'DELETE',
-    });
-
-    if (response.success) {
-      return response;
-    }
-
-    // Резервный вариант: удаляем из localStorage
-    deleteRecipeFromStorage(id);
-
-    return {
-      success: true,
-      data: { deleted: true },
-    };
+    return request<{ deleted: boolean }>(`/recipes/${id}`, { method: 'DELETE' });
   },
 };

@@ -5,11 +5,23 @@ import { recipeApi } from '../services/api';
 export default function CreateRecipePage() {
   const navigate = useNavigate();
 
-  const handleSave = async (data: { title: string; category: string; rawText: string }) => {
+  const handleSave = async (data: {
+    title: string;
+    category: string;
+    rawText: string;
+    cookingTime?: string;
+    baseServings?: number;
+    image?: string;
+    description?: string;
+    ingredients?: Array<{ name: string; quantity: number | null; unit: string }>;
+    steps?: Array<{ instruction: string; duration: string | null; temperature: string | null }>;
+  }) => {
     const response = await recipeApi.createRecipe(data);
-    
+
     if (response.success) {
-      navigate('/');
+      navigate(`/recipe/${response.data.recipe.id}`);
+    } else if (response.status === 401) {
+      alert('Чтобы создать рецепт, войдите в систему (кнопка «Войти» в шапке).');
     } else {
       alert(`Ошибка: ${response.message || 'Не удалось создать рецепт'}`);
     }

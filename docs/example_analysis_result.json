@@ -1,0 +1,203 @@
+{
+  "step1_clean": {
+    "cleanedText": "Продукты (на 2 порции)\nМолоко — 500 мл\nМука — 200 г\nСоль — по вкусу\n\nПриготовление:\n1. Взбить яйца с сахаром 2 минуты.\n2. Когда тесто поднимется, выпекать 10 минут при 180 °C.\n3.",
+    "dropped": [
+      {
+        "text": "Приятного аппетита!",
+        "reason": "реклама/служебная фраза"
+      }
+    ]
+  },
+  "step2_entities": {
+    "entities": [
+      {
+        "id": "nlp-ingredients-2",
+        "recipe_id": 0,
+        "fragment": "2 порции",
+        "start": 13,
+        "end": 21,
+        "type": "SERVINGS",
+        "normalized": "2",
+        "note": null,
+        "part": "ingredients"
+      },
+      {
+        "id": "nlp-ingredients-3",
+        "recipe_id": 0,
+        "fragment": "500",
+        "start": 32,
+        "end": 35,
+        "type": "QUANTITY",
+        "normalized": "500",
+        "note": null,
+        "part": "ingredients"
+      },
+      {
+        "id": "nlp-ingredients-4",
+        "recipe_id": 0,
+        "fragment": "мл",
+        "start": 36,
+        "end": 38,
+        "type": "UNIT",
+        "normalized": "мл",
+        "note": null,
+        "part": "ingredients"
+      },
+      {
+        "id": "nlp-ingredients-5",
+        "recipe_id": 0,
+        "fragment": "200",
+        "start": 46,
+        "end": 49,
+        "type": "QUANTITY",
+        "normalized": "200",
+        "note": null,
+        "part": "ingredients"
+      },
+      {
+        "id": "nlp-ingredients-6",
+        "recipe_id": 0,
+        "fragment": "г",
+        "start": 50,
+        "end": 51,
+        "type": "UNIT",
+        "normalized": "г",
+        "note": null,
+        "part": "ingredients"
+      },
+      {
+        "id": "nlp-ingredients-1",
+        "recipe_id": 0,
+        "fragment": "по вкусу",
+        "start": 59,
+        "end": 67,
+        "type": "QUANTITY_TEXT",
+        "normalized": "по вкусу",
+        "note": null,
+        "part": "ingredients"
+      },
+      {
+        "id": "nlp-preparation-4",
+        "recipe_id": 0,
+        "fragment": "Взбить",
+        "start": 3,
+        "end": 9,
+        "type": "ACTION",
+        "normalized": "взбить",
+        "note": "действие",
+        "part": "preparation"
+      },
+      {
+        "id": "nlp-preparation-7",
+        "recipe_id": 0,
+        "fragment": "яйца",
+        "start": 10,
+        "end": 14,
+        "type": "PRODUCT",
+        "normalized": "яйца",
+        "note": null,
+        "part": "preparation"
+      },
+      {
+        "id": "nlp-preparation-8",
+        "recipe_id": 0,
+        "fragment": "сахаром",
+        "start": 17,
+        "end": 24,
+        "type": "PRODUCT",
+        "normalized": "сахаром",
+        "note": null,
+        "part": "preparation"
+      },
+      {
+        "id": "nlp-preparation-2",
+        "recipe_id": 0,
+        "fragment": " 2 минуты",
+        "start": 24,
+        "end": 33,
+        "type": "DURATION",
+        "normalized": "2 минуты",
+        "note": null,
+        "part": "preparation"
+      },
+      {
+        "id": "nlp-preparation-5",
+        "recipe_id": 0,
+        "fragment": "поднимется",
+        "start": 50,
+        "end": 60,
+        "type": "ACTION",
+        "normalized": "подняться",
+        "note": "действие",
+        "part": "preparation"
+      },
+      {
+        "id": "nlp-preparation-6",
+        "recipe_id": 0,
+        "fragment": "выпекать",
+        "start": 62,
+        "end": 70,
+        "type": "ACTION",
+        "normalized": "выпекать",
+        "note": "действие",
+        "part": "preparation"
+      },
+      {
+        "id": "nlp-preparation-3",
+        "recipe_id": 0,
+        "fragment": " 10 минут",
+        "start": 70,
+        "end": 79,
+        "type": "DURATION",
+        "normalized": "10 минут",
+        "note": null,
+        "part": "preparation"
+      },
+      {
+        "id": "nlp-preparation-1",
+        "recipe_id": 0,
+        "fragment": "180 °C",
+        "start": 84,
+        "end": 90,
+        "type": "TEMPERATURE",
+        "normalized": "180 °C",
+        "note": null,
+        "part": "preparation"
+      }
+    ],
+    "intents": [
+      {
+        "text": "1. Взбить яйца с сахаром 2 минуты.\n2. Когда тесто",
+        "action": "Взбить",
+        "normalized": "взбить",
+        "position": 3
+      },
+      {
+        "text": "уты.\n2. Когда тесто поднимется, выпекать 10 минут при 180 °C.\n3. Прият",
+        "action": "поднимется",
+        "normalized": "подняться",
+        "position": 50
+      },
+      {
+        "text": "а тесто поднимется, выпекать 10 минут при 180 °C.\n3. Приятного аппет",
+        "action": "выпекать",
+        "normalized": "выпекать",
+        "position": 62
+      }
+    ]
+  },
+  "step3_conditions": {
+    "rules": [
+      {
+        "if": "Когда тесто поднимется",
+        "then": "выпекать 10 минут при 180 °C",
+        "sentence": "Когда тесто поднимется, выпекать 10 минут при 180 °C.",
+        "marker": "когда",
+        "confidence": 0.6
+      }
+    ]
+  },
+  "step4_conflicts": {
+    "contradictions": []
+  }
+}

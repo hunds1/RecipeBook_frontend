@@ -1,15 +1,18 @@
 {
-  "name": "recipe-book-frontend",
+  "name": "recipe-book",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "concurrently -k -n backend,frontend -c blue,green \"npm:dev:backend\" \"npm:dev:frontend\"",
+    "dev:backend": "python backend/run.py",
+    "dev:frontend": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "test": "vitest",
     "test:ui": "vitest --ui",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "seed": "python backend/seed.py"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",
@@ -27,6 +30,7 @@
     "@types/react-dom": "^19.2.7",
     "@vitejs/plugin-react": "^6.1.1",
     "autoprefixer": "^10.6.1",
+    "concurrently": "^9.1.0",
     "jsdom": "^29.1.1",
     "oxlint": "^1.81.0",
     "postcss": "^8.5.29",

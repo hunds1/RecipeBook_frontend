@@ -1,45 +1,56 @@
-import { createContext, useContext, useState, useEffect } from 'react';
-import type { ReactNode } from 'react';
-
-const STORAGE_KEY = 'currentUser';
-
-interface User {
-  name: string;
-}
+import { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
+import { authApi, getToken, setToken, type AuthUser } from '../services/api';
 
 interface AuthContextType {
-  user: User | null;
-  login: (name: string) => void;
-  logout: () => void;
+  user: AuthUser | null;
+  login: (username: string, password: string) => Promise<{ ok: boolean; message?: string }>;
+  register: (username: string, password: string) => Promise<{ ok: boolean; message?: string }>;
+  logout: () => Promise<void>;
   isAuthenticated: boolean;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<AuthUser | null>(null);
 
-  // Загружаем пользователя из localStorage при монтировании
+  // При монтировании: если токен есть — проверяем через /auth/me
   useEffect(() => {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored) {
-      try {
-        setUser(JSON.parse(stored));
-      } catch (e) {
-        console.error('Failed to parse stored user:', e);
+    if (!getToken()) return;
+    authApi.me().then((res) => {
+      if (res.success) {
+        setUser(res.data.user);
+      } else {
+        setToken(null);
+        setUser(null);
       }
-    }
+    });
   }, []);
 
-  const login = (name: string) => {
-    const newUser = { name };
-    setUser(newUser);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(newUser));
+  const login = async (username: string, password: string) => {
+    const res = await authApi.login(username, password);
+    if (res.success) {
+      setToken(res.data.token);
+      setUser(res.data.user);
+      return { ok: true };
+    }
+    return { ok: false, message: res.message };
   };
 
-  const logout = () => {
+  const register = async (username: string, password: string) => {
+    const res = await authApi.register(username, password);
+    if (res.success) {
+      setToken(res.data.token);
+      setUser(res.data.user);
+      return { ok: true };
+    }
+    return { ok: false, message: res.message };
+  };
+
+  const logout = async () => {
+    await authApi.logout();
+    setToken(null);
     setUser(null);
-    localStorage.removeItem(STORAGE_KEY);
   };
 
   return (
@@ -47,6 +58,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       value={{
         user,
         login,
+        register,
         logout,
         isAuthenticated: !!user,
       }}
